@@ -378,6 +378,11 @@ fn find_tests_and_the_run_list_are_buttons_of_the_pane_that_do_what_they_say() {
         [vec![
             ("find".to_owned(), "Find tests".to_owned(), true),
             ("run_menu".to_owned(), "Run v".to_owned(), true),
+            (
+                "adapter_menu".to_owned(),
+                "Adapter: Fake v".to_owned(),
+                true
+            ),
         ]]
     );
 

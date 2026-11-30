@@ -22,6 +22,15 @@ pub const FAKE_ADAPTER: &str = "fake-adapter";
 /// The adapters the pane knows, which the action `adapter` goes through.
 const ADAPTERS: [&str; 3] = [RUST_ADAPTER, GO_ADAPTER, FAKE_ADAPTER];
 
+/// What the Adapter button calls an adapter.
+fn adapter_name(adapter: &str) -> &'static str {
+    match adapter {
+        RUST_ADAPTER => "Rust",
+        GO_ADAPTER => "Go",
+        _ => "Fake",
+    }
+}
+
 /// How many of [`ADAPTERS`] are for a language; the pane looks for tests with them, in order,
 /// when it starts. The fake adapter is only used when it is chosen.
 const LANGUAGE_ADAPTERS: usize = 2;
@@ -145,6 +154,9 @@ pub struct TestUi {
     width: usize,
     /// Whether the list of what the Run button offers is open.
     run_menu_open: bool,
+    /// Whether the list of the adapters the Adapter button offers is open. At most one of the
+    /// two lists is open.
+    adapter_menu_open: bool,
     notice: String,
     /// All of what went wrong when the notice is only the first line of it (a build that failed
     /// says what the compiler said), to read in a popup.
@@ -318,31 +330,67 @@ impl TestUi {
         }
     }
 
-    /// A button was pressed: Find tests asks for the tests, Run opens or closes its list, and what
-    /// the list offers is done and the list closed.
+    /// A button was pressed: Find tests asks for the tests, Run and Adapter open or close their
+    /// lists, and what a list offers is done and the list closed.
     fn press(&mut self, button: &str) -> Vec<FromPlugin> {
         match button {
             "find" => self.discover(),
             "run_menu" => {
                 self.run_menu_open = !self.run_menu_open;
+                self.adapter_menu_open = false;
                 Vec::new()
             }
-            "run_all" | "run_selected" | "cancel" => {
+            "adapter_menu" => {
+                self.adapter_menu_open = !self.adapter_menu_open;
                 self.run_menu_open = false;
+                Vec::new()
+            }
+            "run_all" | "run_selected" | "cancel" | "use_rust" | "use_go" => {
+                self.close_lists();
                 self.action(button)
             }
             _ => Vec::new(),
         }
     }
 
-    /// The buttons at the top: Find tests, and Run with the list it opens.
+    /// Closes the lists of the Run and Adapter buttons.
+    fn close_lists(&mut self) {
+        self.run_menu_open = false;
+        self.adapter_menu_open = false;
+    }
+
+    /// The buttons at the top: Find tests, Run with the list it opens, and Adapter, which says
+    /// which adapter the pane talks to and opens the list of the others.
     fn top_buttons(&self) -> Vec<WireButton> {
-        let arrow = if self.run_menu_open { "^" } else { "v" };
+        let arrow = |open: bool| if open { "^" } else { "v" };
         let find = match self.searching() {
             true => WireButton::new("find", "Searching...").enabled(false),
             false => WireButton::new("find", "Find tests"),
         };
-        vec![find, WireButton::new("run_menu", format!("Run {arrow}"))]
+        vec![
+            find,
+            WireButton::new("run_menu", format!("Run {}", arrow(self.run_menu_open))),
+            WireButton::new(
+                "adapter_menu",
+                format!(
+                    "Adapter: {} {}",
+                    adapter_name(self.adapter()),
+                    arrow(self.adapter_menu_open)
+                ),
+            ),
+        ]
+    }
+
+    /// What the Adapter button offers, while its list is open: the adapters for a language, the
+    /// one the pane talks to marked. Choosing one asks it for the tests.
+    fn adapter_buttons(&self) -> Vec<WireButton> {
+        [(RUST_ADAPTER, "use_rust"), (GO_ADAPTER, "use_go")]
+            .into_iter()
+            .map(|(adapter, id)| {
+                let mark = if self.adapter() == adapter { "* " } else { "" };
+                WireButton::new(id, format!("{mark}{}", adapter_name(adapter)))
+            })
+            .collect()
     }
 
     /// What the Run button offers, while its list is open: every way to run, and cancel.
@@ -363,6 +411,9 @@ impl TestUi {
         let mut rows = vec![self.top_buttons()];
         if self.run_menu_open {
             rows.push(self.run_buttons());
+        }
+        if self.adapter_menu_open {
+            rows.push(self.adapter_buttons());
         }
         rows
     }
@@ -725,7 +776,7 @@ impl TestUi {
     /// and opens or closes it when it is a folder.
     /// A test that is clicked is gone to in the editor.
     fn click(&mut self, row: usize) -> Vec<FromPlugin> {
-        self.run_menu_open = false;
+        self.close_lists();
         let Some(node) = self.node_at(row) else {
             return Vec::new();
         };
@@ -759,7 +810,7 @@ impl TestUi {
     /// A right click: what is clicked is selected (a folder is not opened or closed), and the
     /// menu is what can be done with it. A line that is no node has the commands for all.
     fn context_click(&mut self, row: usize) -> Vec<FromPlugin> {
-        self.run_menu_open = false;
+        self.close_lists();
         let items = match self.node_at(row) {
             Some(node) => {
                 self.selected = Some(node);

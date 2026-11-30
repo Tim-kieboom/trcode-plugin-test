@@ -523,6 +523,91 @@ fn asking_again_asks_the_adapter_again() {
     assert_eq!(call_to(&said), Some((RUST_ADAPTER, "discover")));
 }
 
+// --- the Adapter button ---
+
+#[test]
+fn the_adapter_button_says_which_adapter_the_pane_talks_to() {
+    let mut ui = with(3);
+    assert_eq!(
+        labels(&buttons_of(&ui.handle(ToPlugin::Refresh))[0])[2],
+        "Adapter: Rust v"
+    );
+
+    ui.handle(ToPlugin::action("use_go"));
+    let said = ui.handle(ToPlugin::Refresh);
+
+    assert_eq!(labels(&buttons_of(&said)[0])[2], "Adapter: Go v");
+}
+
+#[test]
+fn the_adapter_button_opens_and_closes_a_list_of_the_adapters_with_the_current_one_marked() {
+    let mut ui = with(3);
+
+    let said = pressed(&mut ui, "adapter_menu");
+
+    let rows = buttons_of(&said);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(labels(&rows[0])[2], "Adapter: Rust ^");
+    assert_eq!(labels(&rows[1]), ["* Rust", "Go"]);
+    assert!(rows[1].iter().all(|(_, _, enabled)| *enabled));
+    let said = pressed(&mut ui, "adapter_menu");
+    assert_eq!(buttons_of(&said).len(), 1, "closed again");
+}
+
+#[test]
+fn choosing_an_adapter_in_the_list_asks_it_for_the_tests_and_closes_the_list() {
+    let mut ui = with(3);
+    pressed(&mut ui, "adapter_menu");
+
+    let said = pressed(&mut ui, "use_go");
+
+    assert_eq!(call_to(&said), Some((GO_ADAPTER, "discover")));
+    assert_eq!(ui.adapter(), GO_ADAPTER);
+    assert_eq!(ui.discovered(), (0, 0), "the list starts again");
+    assert_eq!(buttons_of(&said).len(), 1, "the list closed");
+    assert_eq!(labels(&buttons_of(&said)[0])[2], "Adapter: Go v");
+
+    pressed(&mut ui, "adapter_menu");
+    let said = pressed(&mut ui, "use_rust");
+    assert_eq!(call_to(&said), Some((RUST_ADAPTER, "discover")));
+}
+
+#[test]
+fn only_one_of_the_two_lists_is_open_at_a_time() {
+    let mut ui = with(3);
+    pressed(&mut ui, "run_menu");
+
+    let rows = buttons_of(&pressed(&mut ui, "adapter_menu"));
+
+    assert_eq!(rows.len(), 2);
+    assert_eq!(labels(&rows[1]), ["* Rust", "Go"], "the adapters, not Run");
+    assert_eq!(labels(&rows[0])[1], "Run v");
+    let rows = buttons_of(&pressed(&mut ui, "run_menu"));
+    assert_eq!(rows.len(), 2);
+    assert_eq!(labels(&rows[1]), ["Run all", "Run selected", "Cancel run"]);
+}
+
+#[test]
+fn a_click_on_the_tests_closes_the_adapter_list_too() {
+    let mut ui = with(3);
+    pressed(&mut ui, "adapter_menu");
+
+    let said = ui.handle(ToPlugin::Click { row: 2 });
+
+    assert_eq!(buttons_of(&said).len(), 1);
+}
+
+#[test]
+fn the_adapter_button_is_there_while_the_pane_looks_for_the_adapter() {
+    let mut ui = TestUi::default();
+
+    let said = ui.handle(ToPlugin::Start);
+
+    let rows = buttons_of(&said);
+    assert_eq!(labels(&rows[0])[0], "Searching...");
+    assert_eq!(labels(&rows[0])[2], "Adapter: Rust v");
+}
+
 // --- finding the adapter that has tests ---
 
 /// A reply of the Go adapter, which the pane asked after the Rust one.
@@ -945,7 +1030,7 @@ fn labels(row: &[(String, String, bool)]) -> Vec<&str> {
 }
 
 #[test]
-fn the_pane_has_a_find_tests_button_and_a_run_button_above_the_tests() {
+fn the_pane_has_find_tests_run_and_adapter_buttons_above_the_tests() {
     let mut ui = with(3);
 
     let said = ui.handle(ToPlugin::Size {
@@ -955,7 +1040,7 @@ fn the_pane_has_a_find_tests_button_and_a_run_button_above_the_tests() {
 
     let rows = buttons_of(&said);
     assert_eq!(rows.len(), 1, "the list of Run is closed");
-    assert_eq!(labels(&rows[0]), ["Find tests", "Run v"]);
+    assert_eq!(labels(&rows[0]), ["Find tests", "Run v", "Adapter: Rust v"]);
     assert!(rows[0].iter().all(|(_, _, enabled)| *enabled));
 }
 
@@ -977,7 +1062,7 @@ fn the_run_button_opens_and_closes_a_list_of_every_way_to_run() {
 
     let rows = buttons_of(&said);
     assert_eq!(rows.len(), 2);
-    assert_eq!(labels(&rows[0]), ["Find tests", "Run ^"]);
+    assert_eq!(labels(&rows[0]), ["Find tests", "Run ^", "Adapter: Rust v"]);
     assert_eq!(labels(&rows[1]), ["Run all", "Run selected", "Cancel run"]);
     let said = pressed(&mut ui, "run_menu");
     assert_eq!(buttons_of(&said).len(), 1, "closed again");
@@ -1060,15 +1145,16 @@ fn the_list_takes_a_line_from_the_tests_and_the_buttons_wrap_in_a_narrow_pane() 
     let open = lines(&pressed(&mut ui, "run_menu")).len();
 
     assert_eq!((closed, open), (9, 8));
-    // The three buttons of the list do not fit in 20 columns: a line each, and one for the others.
+    // The three buttons of the list do not fit in 20 columns: a line each, and the three at the
+    // top (Find tests, Run, and Adapter, which says which) take two lines.
     ui.handle(ToPlugin::Size {
         width: 20,
         height: 10,
     });
     let narrow = lines(&ui.handle(ToPlugin::Refresh)).len();
     assert_eq!(
-        narrow, 6,
-        "four lines of buttons and the header leave five tests of ten"
+        narrow, 5,
+        "five lines of buttons and the header leave four tests of ten"
     );
 }
 
