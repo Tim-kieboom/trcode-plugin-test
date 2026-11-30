@@ -1,6 +1,6 @@
 id = "go-adapter"
 name = "Go Test Adapter"
-version = "0.0.12"
+version = "0.0.13"
 abi = "1.8"
 tags = ["test", "go"]
 wasm = "go_adapter.wasm"
