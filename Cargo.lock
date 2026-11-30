@@ -321,6 +321,7 @@ dependencies = [
  "toml",
  "trcode-plugin-api",
  "trcode-test-fake-adapter",
+ "trcode-test-go-adapter",
  "trcode-test-protocol",
  "trcode-test-rust-adapter",
  "trcode-test-ui",
@@ -331,6 +332,17 @@ dependencies = [
 name = "trcode-test-fake-adapter"
 version = "0.0.12"
 dependencies = [
+ "trcode-plugin-api",
+ "trcode-test-protocol",
+]
+
+[[package]]
+name = "trcode-test-go-adapter"
+version = "0.0.12"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
  "trcode-plugin-api",
  "trcode-test-protocol",
 ]

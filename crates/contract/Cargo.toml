@@ -13,6 +13,7 @@ trcode-test-protocol.workspace = true
 trcode-test-fake-adapter = { path = "../fake-adapter" }
 trcode-test-ui = { path = "../test-ui" }
 trcode-test-rust-adapter = { path = "../rust-adapter" }
+trcode-test-go-adapter = { path = "../go-adapter" }
 
 [dev-dependencies]
 tempfile = "3"

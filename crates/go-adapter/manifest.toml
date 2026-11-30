@@ -1,0 +1,23 @@
+id = "go-adapter"
+name = "Go Test Adapter"
+version = "0.0.12"
+abi = "1.8"
+tags = ["test", "go"]
+wasm = "go_adapter.wasm"
+# It works for the test pane and has no pane of its own. It runs `go test` in the project, which
+# runs code of the project,
+# so the folder must be trusted (`go list` can run the go command's own tools, `go test` builds
+# and runs the project's code). `go test -json` of a project is a lot of text, so it asks for a
+# thread of its own.
+view = false
+thread = "own"
+capabilities = ["plugin.serve", "process.run"]
+# `grep` finds the code of a test that did not fail (go does not say where a test is):
+# `func Name(` in the project, outside `vendor` and `.git`; the adapter keeps the lines of the
+# files that end in `_test.go` (a `*` cannot be part of a word of the allowlist). There is no
+# grep on Windows.
+run = [
+  "go list *",
+  "go test *",
+  "grep -rnF -I --exclude-dir=vendor --exclude-dir=.git -e * .",
+]

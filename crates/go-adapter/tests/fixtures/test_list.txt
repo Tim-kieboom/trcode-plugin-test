@@ -1,0 +1,8 @@
+TestAdd
+TestFails
+TestSkipped
+TestSub
+TestPanics
+ok  	example.com/fx	0.002s
+TestAdd
+ok  	example.com/fx/inner	0.001s

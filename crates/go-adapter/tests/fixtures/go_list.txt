@@ -1,0 +1,2 @@
+example.com/fx	/work/fx	/work/fx	example.com/fx
+example.com/fx/inner	/work/fx/inner	/work/fx	example.com/fx

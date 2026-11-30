@@ -11,6 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup target add wasm32-unknown-unknown
+      # The tests of the Go adapter run go itself on a small project (they are skipped when it
+      # is not there; here it is, so they are not).
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
       # The tests of the Rust adapter run nextest itself on a small project (they are skipped
       # when it is not there; here it is, so they are not).
       - name: Install cargo-nextest

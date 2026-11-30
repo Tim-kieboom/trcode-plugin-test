@@ -751,3 +751,97 @@ fn a_project_that_does_not_build_says_so_in_the_pane_and_show_problem_has_the_co
     let (_, text) = host.popups().last().expect("a popup");
     assert!(text.contains("cannot find value `missing_name`"), "{text}");
 }
+
+// --- the Go adapter ---
+
+fn go_is_installed() -> bool {
+    std::process::Command::new("go")
+        .arg("version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+/// The pane and the Go adapter, which is the only adapter there: the pane looks for the one
+/// that has tests by itself. The editor of this crate runs what the manifest allows.
+#[cfg(unix)]
+fn go_host(project: std::path::PathBuf) -> MiniHost {
+    let manifest = manifest("go-adapter/manifest.toml");
+    let patterns = trcode_plugin_api::parse_all(&manifest.run).unwrap();
+    let mut host = MiniHost::new();
+    host.run_commands_in(project, tempfile::tempdir().unwrap().keep());
+    host.add::<trcode_test_go_adapter::GoAdapter>(
+        "go-adapter",
+        &[Capability::PluginServe, Capability::ProcessRun],
+    );
+    host.allow_commands("go-adapter", patterns);
+    host.add::<TestUi>(UI, &[Capability::PluginCall, Capability::EditorOpen]);
+    host.run_until_quiet();
+    host
+}
+
+#[cfg(unix)]
+#[test]
+fn the_pane_finds_the_go_adapter_by_itself_and_lists_and_runs_a_go_project() {
+    if !go_is_installed() {
+        eprintln!("go is not installed: skipped");
+        return;
+    }
+    let project = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../go-adapter/tests/fixture-project");
+    let mut host = go_host(project);
+
+    // The Rust adapter is not installed, so the pane went on to the Go one.
+    assert_eq!(ui(&host).adapter(), "go-adapter");
+    assert_eq!(ui(&host).discovered(), (6, 6), "{}", ui(&host).notice());
+    assert_eq!(ui(&host).notice(), "");
+
+    press(&mut host, "run_all");
+
+    assert_eq!(ui(&host).running(), None, "{}", ui(&host).notice());
+    assert_eq!(status(&host, "example.com/fx TestAdd"), RowStatus::Passed);
+    assert_eq!(status(&host, "example.com/fx TestFails"), RowStatus::Failed);
+    assert_eq!(
+        status(&host, "example.com/fx TestPanics"),
+        RowStatus::Failed
+    );
+    assert_eq!(status(&host, "example.com/fx TestSub"), RowStatus::Failed);
+    assert_eq!(
+        status(&host, "example.com/fx TestSkipped"),
+        RowStatus::Skipped
+    );
+    assert_eq!(
+        status(&host, "example.com/fx/inner TestAdd"),
+        RowStatus::Passed
+    );
+    assert_eq!(ui(&host).counts().of(RowStatus::Passed), 2);
+    assert_eq!(ui(&host).counts().of(RowStatus::Failed), 3);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_code_of_a_go_test_is_found_with_the_one_grep_the_manifest_allows_and_opened() {
+    let grep_works = std::process::Command::new("grep")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success());
+    if !go_is_installed() || !grep_works {
+        eprintln!("go or grep is not installed: skipped");
+        return;
+    }
+    let project = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../go-adapter/tests/fixture-project");
+    let mut host = go_host(project);
+
+    // The first row is the folder of the first package; the next is a test in it.
+    press(&mut host, "down");
+    press(&mut host, "goto");
+
+    // The first of the two matches of `func TestAdd(` that is in the folder of the package.
+    assert_eq!(
+        host.opened(),
+        [("fx_test.go".to_owned(), Some(5), None)],
+        "{}",
+        ui(&host).notice()
+    );
+    assert_eq!(ui(&host).notice(), "");
+}

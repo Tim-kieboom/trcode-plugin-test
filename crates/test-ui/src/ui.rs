@@ -12,13 +12,30 @@ use trcode_test_protocol::{
 /// The Rust adapter, which the pane tries first.
 pub const RUST_ADAPTER: &str = "rust-adapter";
 
+/// The Go adapter, which the pane tries after the Rust one.
+pub const GO_ADAPTER: &str = "go-adapter";
+
 /// The fake adapter, for trying the pane without a project. It is only used when it is chosen
 /// (`use_fake`): the pane never falls back to it.
 pub const FAKE_ADAPTER: &str = "fake-adapter";
 
-/// The adapters the pane knows, which the action `adapter` goes through. The pane starts with the
-/// first. A pane that finds its adapters by itself comes later.
-const ADAPTERS: [&str; 2] = [RUST_ADAPTER, FAKE_ADAPTER];
+/// The adapters the pane knows, which the action `adapter` goes through.
+const ADAPTERS: [&str; 3] = [RUST_ADAPTER, GO_ADAPTER, FAKE_ADAPTER];
+
+/// How many of [`ADAPTERS`] are for a language; the pane looks for tests with them, in order,
+/// when it starts. The fake adapter is only used when it is chosen.
+const LANGUAGE_ADAPTERS: usize = 2;
+
+/// The pane looking for the adapter that has tests, when it starts: it asks each in turn and
+/// keeps the first that has some. What it knows of the ones that had none is kept, to say why
+/// there are no tests when none had.
+#[derive(Debug, Default)]
+struct Search {
+    /// The adapter that came closest to having tests, and what it said: an adapter that listed
+    /// nothing without an error (an empty project) is closer than one that failed, and the first
+    /// failure is kept over the later ones. An adapter that is not installed is no candidate.
+    closest: Option<(usize, Option<String>)>,
+}
 
 /// How many rows the pane shows before it is told its size.
 const DEFAULT_HEIGHT: usize = 20;
@@ -134,6 +151,8 @@ pub struct TestUi {
     problem: Option<String>,
     /// Which of [`ADAPTERS`] it talks to.
     adapter: usize,
+    /// Set while the pane looks for the adapter that has tests (see [`Search`]).
+    search: Option<Search>,
     /// What the tests that failed wrote and where they failed, by row.
     failures: HashMap<usize, Failure>,
     /// The call that asks the adapter where the code of a test is, and the test.
@@ -149,7 +168,12 @@ pub struct TestUi {
 impl Plugin for TestUi {
     fn handle(&mut self, message: ToPlugin) -> Vec<FromPlugin> {
         let mut said = match message {
-            ToPlugin::Start => self.discover(),
+            ToPlugin::Start => {
+                // The adapter is not chosen: the one that has tests is looked for.
+                self.adapter = 0;
+                self.search = Some(Search::default());
+                self.discover()
+            }
             ToPlugin::Size { width, height } => {
                 self.width = usize::from(width);
                 self.height = usize::from(height);
@@ -268,7 +292,8 @@ impl TestUi {
             "debug_selected" => self.debug_selected(),
             "adapter" => self.use_adapter((self.adapter + 1) % ADAPTERS.len()),
             "use_rust" => self.use_adapter(0),
-            "use_fake" => self.use_adapter(1),
+            "use_go" => self.use_adapter(1),
+            "use_fake" => self.use_adapter(2),
             "up" => {
                 self.move_up();
                 Vec::new()
@@ -346,6 +371,7 @@ impl TestUi {
     fn use_adapter(&mut self, adapter: usize) -> Vec<FromPlugin> {
         let mut said = self.cancel();
         self.adapter = adapter;
+        self.search = None;
         said.extend(self.discover());
         said
     }
@@ -469,8 +495,7 @@ impl TestUi {
             return Vec::new();
         };
         if let Some(error) = page.error {
-            self.tell(error);
-            return Vec::new();
+            return self.nothing_found(Some(error));
         }
         if page.offset != self.table.len() {
             self.notice = format!(
@@ -480,6 +505,11 @@ impl TestUi {
             );
             return Vec::new();
         }
+        if page.total == 0 && page.tests.is_empty() && self.search.is_some() {
+            return self.nothing_found(None);
+        }
+        // This adapter has tests: it is the one.
+        self.search = None;
         self.total = page.total;
         let open = page.total <= OPEN_ALL_UP_TO;
         for item in page.tests {
@@ -494,6 +524,74 @@ impl TestUi {
         match self.table.len() < self.total {
             true => self.next_page(self.table.len()),
             false => Vec::new(),
+        }
+    }
+
+    /// The adapter has no tests (`error` says why, when it does). While the pane looks for the
+    /// adapter that has some, the next is asked; when none is left the one that came closest is
+    /// the one the pane talks to, and says why there are no tests.
+    fn nothing_found(&mut self, error: Option<String>) -> Vec<FromPlugin> {
+        let Some(search) = &mut self.search else {
+            if let Some(error) = error {
+                self.tell(error);
+            }
+            return Vec::new();
+        };
+        let closer = matches!(
+            (&search.closest, &error),
+            (None, _) | (Some((_, Some(_))), None)
+        );
+        if closer {
+            search.closest = Some((self.adapter, error));
+        }
+        if self.adapter + 1 < LANGUAGE_ADAPTERS {
+            self.adapter += 1;
+            return self.discover();
+        }
+        self.finish_search();
+        Vec::new()
+    }
+
+    /// The adapter that was asked is not installed: it is no candidate, and the next is asked.
+    fn not_there(&mut self) -> Vec<FromPlugin> {
+        if self.adapter + 1 < LANGUAGE_ADAPTERS {
+            self.adapter += 1;
+            return self.discover();
+        }
+        self.finish_search();
+        Vec::new()
+    }
+
+    /// No adapter had tests: the pane stays with the one that came closest, and says why.
+    fn finish_search(&mut self) {
+        let Some(search) = self.search.take() else {
+            return;
+        };
+        match search.closest {
+            Some((adapter, error)) => {
+                self.adapter = adapter;
+                if let Some(error) = error {
+                    self.tell(error);
+                }
+            }
+            // None is installed: it starts with the first, and says so.
+            None => {
+                self.adapter = 0;
+                self.notice = self.not_installed(RUST_ADAPTER);
+            }
+        }
+    }
+
+    /// What to say of an adapter the editor does not have.
+    fn not_installed(&self, adapter: &str) -> String {
+        match adapter {
+            RUST_ADAPTER => {
+                "the Rust Test Adapter is not installed or not on (Plugins: Manage)".to_owned()
+            }
+            GO_ADAPTER => {
+                "the Go Test Adapter is not installed or not on (Plugins: Manage)".to_owned()
+            }
+            other => format!("there is no adapter called {other}"),
         }
     }
 
@@ -541,10 +639,7 @@ impl TestUi {
     fn refused(&mut self, request: u64, reason: &Refusal) -> Vec<FromPlugin> {
         let what = match reason {
             Refusal::Gone => "the adapter went away".to_owned(),
-            Refusal::NoSuchPlugin if self.adapter() == RUST_ADAPTER => {
-                "the Rust Test Adapter is not installed or not on (Plugins: Manage)".to_owned()
-            }
-            Refusal::NoSuchPlugin => format!("there is no adapter called {}", self.adapter()),
+            Refusal::NoSuchPlugin => self.not_installed(self.adapter()),
             other => format!("the adapter was refused: {other:?}"),
         };
         if self.locating.is_some_and(|(call, _)| call == request) {
@@ -582,6 +677,10 @@ impl TestUi {
             self.notice = what;
         } else if self.discovery == Discovery::Pulling(request) {
             self.discovery = Discovery::Idle;
+            // An adapter that is not there has no tests either: the next is asked.
+            if self.search.is_some() && *reason == Refusal::NoSuchPlugin {
+                return self.not_there();
+            }
             self.notice = what;
         }
         Vec::new()

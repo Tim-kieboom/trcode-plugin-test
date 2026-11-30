@@ -4,7 +4,7 @@ use trcode_test_protocol::{
     RunEvent, Status, TestItem, from_payload, method, to_payload,
 };
 
-use super::{FAKE_ADAPTER, RUST_ADAPTER, RowStatus, TestUi};
+use super::{FAKE_ADAPTER, GO_ADAPTER, RUST_ADAPTER, RowStatus, TestUi};
 
 fn items(range: std::ops::Range<usize>) -> Vec<TestItem> {
     range
@@ -34,7 +34,7 @@ fn calls(said: &[FromPlugin]) -> Vec<(u64, &str, &str)> {
                 method,
                 ..
             } => {
-                assert_eq!(to, RUST_ADAPTER);
+                assert!([RUST_ADAPTER, GO_ADAPTER].contains(&to.as_str()), "{to}");
                 Some((*request, method.as_str(), ""))
             }
             _ => None,
@@ -304,7 +304,7 @@ fn an_adapter_that_is_gone_makes_what_was_going_unknown_and_says_so() {
 #[test]
 fn an_adapter_that_is_not_there_is_said_not_to_be() {
     let mut ui = TestUi::default();
-    ui.handle(ToPlugin::Start);
+    ui.handle(ToPlugin::action("use_rust"));
     ui.handle(ToPlugin::Refused {
         request: 1,
         reason: Refusal::NoSuchPlugin,
@@ -447,8 +447,10 @@ fn the_pane_starts_with_the_rust_adapter() {
 fn the_rust_adapter_that_is_not_installed_is_said_so_and_the_fake_one_is_not_used_instead() {
     let mut ui = TestUi::default();
     ui.handle(ToPlugin::Start);
+    ui.handle(not_there(1));
 
-    let said = ui.handle(not_there(1));
+    // The Go adapter is not there either: nothing is installed, and it says so.
+    let said = ui.handle(not_there(2));
 
     assert_eq!(call_to(&said), None, "no other adapter is asked");
     assert_eq!(ui.adapter(), RUST_ADAPTER);
@@ -465,9 +467,10 @@ fn the_fake_adapter_is_used_when_it_is_chosen_and_says_so_when_it_is_not_there()
     let mut ui = TestUi::default();
     ui.handle(ToPlugin::Start);
     ui.handle(not_there(1));
+    ui.handle(not_there(2));
     let said = ui.handle(ToPlugin::action("use_fake"));
     assert_eq!(call_to(&said), Some((FAKE_ADAPTER, "discover")));
-    ui.handle(reply(2, page(0, 3, 3), true));
+    ui.handle(reply(3, page(0, 3, 3), true));
     assert_eq!(ui.discovered(), (3, 3));
 
     // Chosen, and gone: it says so in words of its own.
@@ -497,9 +500,13 @@ fn the_actions_choose_the_adapter_and_ask_for_its_tests_and_the_old_one_is_given
     let said = ui.handle(ToPlugin::action("use_rust"));
     assert_eq!(call_to(&said), Some((RUST_ADAPTER, "discover")));
     let said = ui.handle(ToPlugin::action("adapter"));
+    assert_eq!(call_to(&said), Some((GO_ADAPTER, "discover")));
+    let said = ui.handle(ToPlugin::action("adapter"));
+    assert_eq!(call_to(&said), Some((FAKE_ADAPTER, "discover")));
+    let said = ui.handle(ToPlugin::action("adapter"));
     assert_eq!(
         call_to(&said),
-        Some((FAKE_ADAPTER, "discover")),
+        Some((RUST_ADAPTER, "discover")),
         "it goes round"
     );
 }
@@ -509,10 +516,159 @@ fn asking_again_asks_the_adapter_again() {
     let mut ui = TestUi::default();
     ui.handle(ToPlugin::Start);
     ui.handle(not_there(1));
+    ui.handle(not_there(2));
 
     let said = ui.handle(ToPlugin::action("discover"));
 
     assert_eq!(call_to(&said), Some((RUST_ADAPTER, "discover")));
+}
+
+// --- finding the adapter that has tests ---
+
+/// A reply of the Go adapter, which the pane asked after the Rust one.
+fn reply_from_go(request: u64, payload: String) -> ToPlugin {
+    ToPlugin::Reply {
+        from: GO_ADAPTER.into(),
+        request,
+        payload,
+        last: true,
+    }
+}
+
+fn failed_page(error: &str) -> String {
+    to_payload(&Page::failed(error))
+}
+
+#[test]
+fn a_project_with_rust_tests_is_not_asked_of_the_go_adapter() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+
+    let said = ui.handle(reply(1, page(0, 3, 3), true));
+
+    assert_eq!(call_to(&said), None);
+    assert_eq!(ui.adapter(), RUST_ADAPTER);
+    assert_eq!(ui.discovered(), (3, 3));
+}
+
+#[test]
+fn when_the_rust_adapter_has_no_tests_the_go_adapter_is_asked_and_kept_when_it_has_some() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+
+    let said = ui.handle(reply(
+        1,
+        failed_page("cargo nextest list ended with 101: could not find `Cargo.toml`"),
+        true,
+    ));
+
+    assert_eq!(call_to(&said), Some((GO_ADAPTER, "discover")));
+    assert_eq!(ui.adapter(), GO_ADAPTER);
+    ui.handle(reply_from_go(2, page(0, 4, 4)));
+    assert_eq!(ui.discovered(), (4, 4));
+    assert_eq!(ui.adapter(), GO_ADAPTER);
+    assert_eq!(ui.notice(), "");
+
+    // What is asked after that is asked of the one that was found.
+    let said = ui.handle(ToPlugin::action("discover"));
+    assert_eq!(call_to(&said), Some((GO_ADAPTER, "discover")));
+    let said = ui.handle(ToPlugin::action("run_all"));
+    assert_eq!(call_to(&said), Some((GO_ADAPTER, "run")));
+}
+
+#[test]
+fn a_project_with_no_tests_at_all_asks_the_go_adapter_too() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+
+    let said = ui.handle(reply(1, page(0, 0, 0), true));
+
+    assert_eq!(call_to(&said), Some((GO_ADAPTER, "discover")));
+}
+
+#[test]
+fn an_adapter_that_is_not_installed_is_skipped() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+
+    let said = ui.handle(not_there(1));
+
+    assert_eq!(call_to(&said), Some((GO_ADAPTER, "discover")));
+    ui.handle(reply_from_go(2, page(0, 2, 2)));
+    assert_eq!(ui.adapter(), GO_ADAPTER);
+    assert_eq!(ui.discovered(), (2, 2));
+}
+
+#[test]
+fn when_no_adapter_has_tests_the_pane_keeps_the_first_one_that_failed_and_says_why() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+    ui.handle(reply(1, failed_page("the project does not build"), true));
+
+    let said = ui.handle(reply_from_go(
+        2,
+        failed_page("go list ended with 1: go.mod"),
+    ));
+
+    assert_eq!(call_to(&said), None, "no more are asked");
+    assert_eq!(ui.adapter(), RUST_ADAPTER);
+    assert_eq!(ui.notice(), "the project does not build");
+}
+
+#[test]
+fn when_the_rust_adapter_is_not_installed_the_go_one_that_failed_is_the_one_that_says_why() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+    ui.handle(not_there(1));
+
+    ui.handle(reply_from_go(
+        2,
+        failed_page("go list ended with 1: go.mod not found"),
+    ));
+
+    assert_eq!(ui.adapter(), GO_ADAPTER);
+    assert!(ui.notice().contains("go.mod not found"), "{}", ui.notice());
+}
+
+#[test]
+fn an_adapter_with_no_tests_and_no_error_comes_closer_than_one_that_failed() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+    ui.handle(reply(1, failed_page("cargo could not start"), true));
+
+    ui.handle(reply_from_go(2, page(0, 0, 0)));
+
+    assert_eq!(ui.adapter(), GO_ADAPTER, "a Go project with no tests");
+    assert_eq!(ui.notice(), "");
+    assert_eq!(ui.discovered(), (0, 0));
+}
+
+#[test]
+fn choosing_an_adapter_ends_the_search_for_one() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+
+    let said = ui.handle(ToPlugin::action("use_go"));
+    assert_eq!(call_to(&said), Some((GO_ADAPTER, "discover")));
+    let said = ui.handle(reply_from_go(2, failed_page("go list ended with 1")));
+
+    assert_eq!(call_to(&said), None, "the choice is kept");
+    assert_eq!(ui.adapter(), GO_ADAPTER);
+    assert_eq!(ui.notice(), "go list ended with 1");
+}
+
+#[test]
+fn the_go_adapter_that_is_not_installed_is_said_so_when_it_is_chosen() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::action("use_go"));
+
+    ui.handle(not_there(1));
+
+    assert!(
+        ui.notice().contains("Go Test Adapter is not installed"),
+        "{}",
+        ui.notice()
+    );
 }
 
 // --- the tree ---
@@ -1568,7 +1724,7 @@ const BUILD_FAILED: &str = "the project does not build (cargo nextest list ended
 
 fn failed_search() -> TestUi {
     let mut ui = TestUi::default();
-    ui.handle(ToPlugin::Start);
+    ui.handle(ToPlugin::action("use_rust"));
     ui.handle(reply(1, to_payload(&Page::failed(BUILD_FAILED)), true));
     ui
 }
@@ -1598,7 +1754,7 @@ fn while_the_tests_are_being_looked_for_the_pane_says_so_and_the_button_waits() 
 fn a_build_that_failed_is_said_in_one_line_with_the_compilers_words_below() {
     let ui_said = {
         let mut ui = TestUi::default();
-        ui.handle(ToPlugin::Start);
+        ui.handle(ToPlugin::action("use_rust"));
         ui.handle(reply(1, to_payload(&Page::failed(BUILD_FAILED)), true))
     };
 
@@ -1636,7 +1792,7 @@ fn show_problem_has_the_whole_of_it_in_a_popup_and_the_menu_offers_it_only_then(
 #[test]
 fn a_line_of_trouble_is_shown_as_it_is_and_nothing_is_said_when_nothing_went_wrong() {
     let mut ui = TestUi::default();
-    ui.handle(ToPlugin::Start);
+    ui.handle(ToPlugin::action("use_rust"));
     ui.handle(reply(1, to_payload(&Page::failed("no adapter")), true));
 
     let said = ui.handle(ToPlugin::action("show_problem"));

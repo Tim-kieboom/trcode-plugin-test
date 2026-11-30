@@ -1,0 +1,14 @@
+{"ImportPath":"example.com/fx [example.com/fx.test]","Action":"build-output","Output":"# example.com/fx [example.com/fx.test]\n"}
+{"ImportPath":"example.com/fx [example.com/fx.test]","Action":"build-output","Output":"./fx_test.go:32:12: cannot range over b.N (variable of type int): requires go1.22 or later (-lang was set to go1.21; check go.mod)\n"}
+{"ImportPath":"example.com/fx [example.com/fx.test]","Action":"build-fail"}
+{"Time":"2026-11-30T15:17:38.793319869+01:00","Action":"start","Package":"example.com/fx"}
+{"Time":"2026-11-30T15:17:38.793408325+01:00","Action":"output","Package":"example.com/fx","Output":"FAIL\texample.com/fx [build failed]\n"}
+{"Time":"2026-11-30T15:17:38.793426039+01:00","Action":"fail","Package":"example.com/fx","Elapsed":0,"FailedBuild":"example.com/fx [example.com/fx.test]"}
+{"Time":"2026-11-30T15:17:38.860383901+01:00","Action":"start","Package":"example.com/fx/inner"}
+{"Time":"2026-11-30T15:17:38.861831613+01:00","Action":"run","Package":"example.com/fx/inner","Test":"TestAdd"}
+{"Time":"2026-11-30T15:17:38.86185138+01:00","Action":"output","Package":"example.com/fx/inner","Test":"TestAdd","Output":"=== RUN   TestAdd\n"}
+{"Time":"2026-11-30T15:17:38.86187797+01:00","Action":"output","Package":"example.com/fx/inner","Test":"TestAdd","Output":"--- PASS: TestAdd (0.00s)\n"}
+{"Time":"2026-11-30T15:17:38.861881486+01:00","Action":"pass","Package":"example.com/fx/inner","Test":"TestAdd","Elapsed":0}
+{"Time":"2026-11-30T15:17:38.861885143+01:00","Action":"output","Package":"example.com/fx/inner","Output":"PASS\n"}
+{"Time":"2026-11-30T15:17:38.862103454+01:00","Action":"output","Package":"example.com/fx/inner","Output":"ok  \texample.com/fx/inner\t0.002s\n"}
+{"Time":"2026-11-30T15:17:38.862116438+01:00","Action":"pass","Package":"example.com/fx/inner","Elapsed":0.002}

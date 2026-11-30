@@ -376,6 +376,109 @@ fn a_piece_of_run_output_fits_what_the_editor_gives_for_it() {
     println!("it told {} events", replies_of(&said).len());
 }
 
+// --- the Go adapter ---
+
+/// `go test -json` as it writes a run of many tests: each test starts, writes two lines and ends.
+fn go_run_output(tests: usize) -> String {
+    let mut text = String::new();
+    for n in 0..tests {
+        text.push_str(&format!(
+            "{{\"Time\":\"2026-11-30T15:17:43.441131381+01:00\",\"Action\":\"run\",\"Package\":\"example.com/big/pkg\",\"Test\":\"TestCase{n}\"}}\n\
+             {{\"Time\":\"2026-11-30T15:17:43.441141530+01:00\",\"Action\":\"output\",\"Package\":\"example.com/big/pkg\",\"Test\":\"TestCase{n}\",\"Output\":\"=== RUN   TestCase{n}\\n\"}}\n\
+             {{\"Time\":\"2026-11-30T15:17:43.441158682+01:00\",\"Action\":\"output\",\"Package\":\"example.com/big/pkg\",\"Test\":\"TestCase{n}\",\"Output\":\"--- PASS: TestCase{n} (0.00s)\\n\"}}\n\
+             {{\"Time\":\"2026-11-30T15:17:43.441173731+01:00\",\"Action\":\"pass\",\"Package\":\"example.com/big/pkg\",\"Test\":\"TestCase{n}\",\"Elapsed\":0}}\n"
+        ));
+    }
+    text
+}
+
+#[test]
+#[ignore = "needs the modules built"]
+fn a_piece_of_go_run_output_fits_what_the_editor_gives_for_it() {
+    let mut adapter = load("trcode_test_go_adapter");
+    adapter.deliver(&call(
+        1,
+        method::RUN,
+        to_payload(&RunArgs {
+            run_id: 1,
+            ids: None,
+        }),
+    ));
+    let piece: String = go_run_output(1_000).chars().take(64 * 1024).collect();
+
+    let (said, used) = adapter.deliver(&run_output(1, trcode_plugin_api::RunStream::Stdout, piece));
+
+    report_within(
+        "a piece of 64 KiB of go test -json",
+        used,
+        budget_for(64 * 1024),
+    );
+    println!("it told {} events", replies_of(&said).len());
+}
+
+#[test]
+#[ignore = "needs the modules built"]
+fn the_end_of_a_big_go_listing_and_its_first_page_fit_the_flat_budget() {
+    let mut adapter = load("trcode_test_go_adapter");
+    adapter.deliver(&call(
+        1,
+        method::DISCOVER,
+        to_payload(&DiscoverArgs::page_at(0)),
+    ));
+    // `go list` says where the package is, and then `go test -list` names 20,000 tests in it.
+    adapter.deliver(&run_output(
+        1,
+        trcode_plugin_api::RunStream::Stdout,
+        "example.com/big\t/work/big\t/work/big\texample.com/big\n".to_owned(),
+    ));
+    let (said, _) = adapter.deliver(&ToPlugin::RunDone {
+        request: 1,
+        code: Some(0),
+        cancelled: false,
+        truncated: false,
+    });
+    assert!(
+        matches!(said.as_slice(), [FromPlugin::Run { .. }]),
+        "{said:?}"
+    );
+    let mut listing: String = (0..20_000).map(|n| format!("TestCase{n}\n")).collect();
+    listing.push_str("ok  \texample.com/big\t0.5s\n");
+    let chars: Vec<char> = listing.chars().collect();
+    let mut most = 0;
+    for piece in chars.chunks(64 * 1024) {
+        let (_, used) = adapter.deliver(&run_output(
+            2,
+            trcode_plugin_api::RunStream::Stdout,
+            piece.iter().collect(),
+        ));
+        most = most.max(used);
+    }
+    report_within(
+        "a piece of 64 KiB of go test -list",
+        most,
+        budget_for(64 * 1024),
+    );
+
+    let (said, used) = adapter.deliver(&ToPlugin::RunDone {
+        request: 2,
+        code: Some(0),
+        cancelled: false,
+        truncated: false,
+    });
+
+    report(
+        "the end of a go listing of 20000, with the first page",
+        used,
+    );
+    assert_eq!(replies_of(&said).len(), 1);
+    let (_, used) = adapter.deliver(&call(
+        3,
+        method::DISCOVER,
+        to_payload(&DiscoverArgs::page_at(PAGE)),
+    ));
+    report("a page of the go list that was made", used);
+}
+
 // --- asking again: what the first answer built is dropped ---
 
 #[test]

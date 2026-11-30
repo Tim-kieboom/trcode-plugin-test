@@ -75,3 +75,13 @@ keys = "p"
 id = "goto_failure"
 title = "Go to Failure"
 keys = "f"
+
+# The pane looks for the adapter that has tests when it starts (Rust, then Go); these choose one
+# by hand, for a project with both.
+[[action]]
+id = "use_rust"
+title = "Use Rust Adapter"
+
+[[action]]
+id = "use_go"
+title = "Use Go Adapter"

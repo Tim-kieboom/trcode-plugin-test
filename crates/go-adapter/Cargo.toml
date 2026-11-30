@@ -1,0 +1,20 @@
+[package]
+name = "trcode-test-go-adapter"
+description = "The Go language adapter of the test pane: discovers tests with go test -list, runs them with go test -json and says how each ended"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+trcode-plugin-api.workspace = true
+trcode-test-protocol.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

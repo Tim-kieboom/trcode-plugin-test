@@ -1,0 +1,4 @@
+FAIL	example.com/fx [build failed]
+TestAdd
+ok  	example.com/fx/inner	0.002s
+FAIL
