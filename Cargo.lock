@@ -338,7 +338,7 @@ dependencies = [
 
 [[package]]
 name = "trcode-test-contract"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -355,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "trcode-test-fake-adapter"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "trcode-plugin-api",
  "trcode-test-protocol",
@@ -363,7 +363,7 @@ dependencies = [
 
 [[package]]
 name = "trcode-test-go-adapter"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "serde",
  "serde_json",
@@ -374,7 +374,7 @@ dependencies = [
 
 [[package]]
 name = "trcode-test-protocol"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "serde",
  "serde_json",
@@ -382,7 +382,7 @@ dependencies = [
 
 [[package]]
 name = "trcode-test-python-adapter"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "serde",
  "serde_json",
@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "trcode-test-rust-adapter"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "tempfile",
  "trcode-plugin-api",
@@ -403,7 +403,7 @@ dependencies = [
 
 [[package]]
 name = "trcode-test-ui"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "trcode-plugin-api",
  "trcode-test-protocol",

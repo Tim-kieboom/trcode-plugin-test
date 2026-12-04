@@ -1,6 +1,6 @@
 id = "test-ui"
 name = "Tests"
-version = "0.0.14"
+version = "0.0.15"
 abi = "1.11"
 tags = ["test"]
 wasm = "test_ui.wasm"
