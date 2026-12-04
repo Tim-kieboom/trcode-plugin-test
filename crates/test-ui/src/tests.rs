@@ -4,7 +4,7 @@ use trcode_test_protocol::{
     RunEvent, Status, TestItem, from_payload, method, to_payload,
 };
 
-use super::{FAKE_ADAPTER, GO_ADAPTER, RUST_ADAPTER, RowStatus, TestUi};
+use super::{FAKE_ADAPTER, GO_ADAPTER, PYTHON_ADAPTER, RUST_ADAPTER, RowStatus, TestUi};
 
 fn items(range: std::ops::Range<usize>) -> Vec<TestItem> {
     range
@@ -449,8 +449,9 @@ fn the_rust_adapter_that_is_not_installed_is_said_so_and_the_fake_one_is_not_use
     ui.handle(ToPlugin::Start);
     ui.handle(not_there(1));
 
-    // The Go adapter is not there either: nothing is installed, and it says so.
-    let said = ui.handle(not_there(2));
+    // The Go and Python adapters are not there either: nothing is installed, and it says so.
+    ui.handle(not_there(2));
+    let said = ui.handle(not_there(3));
 
     assert_eq!(call_to(&said), None, "no other adapter is asked");
     assert_eq!(ui.adapter(), RUST_ADAPTER);
@@ -468,9 +469,10 @@ fn the_fake_adapter_is_used_when_it_is_chosen_and_says_so_when_it_is_not_there()
     ui.handle(ToPlugin::Start);
     ui.handle(not_there(1));
     ui.handle(not_there(2));
+    ui.handle(not_there(3));
     let said = ui.handle(ToPlugin::action("use_fake"));
     assert_eq!(call_to(&said), Some((FAKE_ADAPTER, "discover")));
-    ui.handle(reply(3, page(0, 3, 3), true));
+    ui.handle(reply(4, page(0, 3, 3), true));
     assert_eq!(ui.discovered(), (3, 3));
 
     // Chosen, and gone: it says so in words of its own.
@@ -502,6 +504,8 @@ fn the_actions_choose_the_adapter_and_ask_for_its_tests_and_the_old_one_is_given
     let said = ui.handle(ToPlugin::action("adapter"));
     assert_eq!(call_to(&said), Some((GO_ADAPTER, "discover")));
     let said = ui.handle(ToPlugin::action("adapter"));
+    assert_eq!(call_to(&said), Some((PYTHON_ADAPTER, "discover")));
+    let said = ui.handle(ToPlugin::action("adapter"));
     assert_eq!(call_to(&said), Some((FAKE_ADAPTER, "discover")));
     let said = ui.handle(ToPlugin::action("adapter"));
     assert_eq!(
@@ -517,6 +521,7 @@ fn asking_again_asks_the_adapter_again() {
     ui.handle(ToPlugin::Start);
     ui.handle(not_there(1));
     ui.handle(not_there(2));
+    ui.handle(not_there(3));
 
     let said = ui.handle(ToPlugin::action("discover"));
 
@@ -548,7 +553,7 @@ fn the_adapter_button_opens_and_closes_a_list_of_the_adapters_with_the_current_o
     let rows = buttons_of(&said);
     assert_eq!(rows.len(), 2);
     assert_eq!(labels(&rows[0])[2], "Adapter: Rust ^");
-    assert_eq!(labels(&rows[1]), ["* Rust", "Go"]);
+    assert_eq!(labels(&rows[1]), ["* Rust", "Go", "Python"]);
     assert!(rows[1].iter().all(|(_, _, enabled)| *enabled));
     let said = pressed(&mut ui, "adapter_menu");
     assert_eq!(buttons_of(&said).len(), 1, "closed again");
@@ -580,7 +585,11 @@ fn only_one_of_the_two_lists_is_open_at_a_time() {
     let rows = buttons_of(&pressed(&mut ui, "adapter_menu"));
 
     assert_eq!(rows.len(), 2);
-    assert_eq!(labels(&rows[1]), ["* Rust", "Go"], "the adapters, not Run");
+    assert_eq!(
+        labels(&rows[1]),
+        ["* Rust", "Go", "Python"],
+        "the adapters, not Run"
+    );
     assert_eq!(labels(&rows[0])[1], "Run v");
     let rows = buttons_of(&pressed(&mut ui, "run_menu"));
     assert_eq!(rows.len(), 2);
@@ -614,6 +623,16 @@ fn the_adapter_button_is_there_while_the_pane_looks_for_the_adapter() {
 fn reply_from_go(request: u64, payload: String) -> ToPlugin {
     ToPlugin::Reply {
         from: GO_ADAPTER.into(),
+        request,
+        payload,
+        last: true,
+    }
+}
+
+/// A reply of the Python adapter, which the pane asked after the Go one.
+fn reply_from_python(request: u64, payload: String) -> ToPlugin {
+    ToPlugin::Reply {
+        from: PYTHON_ADAPTER.into(),
         request,
         payload,
         last: true,
@@ -694,6 +713,11 @@ fn when_no_adapter_has_tests_the_pane_keeps_the_first_one_that_failed_and_says_w
         2,
         failed_page("go list ended with 1: go.mod"),
     ));
+    assert_eq!(call_to(&said), Some((PYTHON_ADAPTER, "discover")));
+    let said = ui.handle(reply_from_python(
+        3,
+        failed_page("pytest ended with 4: usage"),
+    ));
 
     assert_eq!(call_to(&said), None, "no more are asked");
     assert_eq!(ui.adapter(), RUST_ADAPTER);
@@ -710,6 +734,7 @@ fn when_the_rust_adapter_is_not_installed_the_go_one_that_failed_is_the_one_that
         2,
         failed_page("go list ended with 1: go.mod not found"),
     ));
+    ui.handle(not_there(3));
 
     assert_eq!(ui.adapter(), GO_ADAPTER);
     assert!(ui.notice().contains("go.mod not found"), "{}", ui.notice());
@@ -722,6 +747,7 @@ fn an_adapter_with_no_tests_and_no_error_comes_closer_than_one_that_failed() {
     ui.handle(reply(1, failed_page("cargo could not start"), true));
 
     ui.handle(reply_from_go(2, page(0, 0, 0)));
+    ui.handle(not_there(3));
 
     assert_eq!(ui.adapter(), GO_ADAPTER, "a Go project with no tests");
     assert_eq!(ui.notice(), "");
@@ -754,6 +780,48 @@ fn the_go_adapter_that_is_not_installed_is_said_so_when_it_is_chosen() {
         "{}",
         ui.notice()
     );
+}
+
+#[test]
+fn when_rust_and_go_have_no_tests_the_python_adapter_is_asked_and_kept_when_it_has_some() {
+    let mut ui = TestUi::default();
+    ui.handle(ToPlugin::Start);
+    ui.handle(reply(
+        1,
+        failed_page("cargo nextest list ended with 101"),
+        true,
+    ));
+
+    let said = ui.handle(reply_from_go(2, failed_page("go list ended with 1")));
+
+    assert_eq!(call_to(&said), Some((PYTHON_ADAPTER, "discover")));
+    assert_eq!(ui.adapter(), PYTHON_ADAPTER);
+    let said = ui.handle(reply_from_python(3, page(0, 5, 5)));
+    assert_eq!(call_to(&said), None);
+    assert_eq!(ui.discovered(), (5, 5));
+    assert_eq!(ui.adapter(), PYTHON_ADAPTER);
+    assert_eq!(ui.notice(), "");
+    // What is asked after that is asked of the one that was found.
+    let said = ui.handle(ToPlugin::action("run_all"));
+    assert_eq!(call_to(&said), Some((PYTHON_ADAPTER, "run")));
+}
+
+#[test]
+fn the_python_adapter_can_be_chosen_by_hand_and_says_so_when_it_is_not_installed() {
+    let mut ui = TestUi::default();
+    let said = ui.handle(ToPlugin::action("use_python"));
+    assert_eq!(call_to(&said), Some((PYTHON_ADAPTER, "discover")));
+    assert_eq!(ui.adapter(), PYTHON_ADAPTER);
+
+    ui.handle(not_there(1));
+
+    assert!(
+        ui.notice().contains("Python Test Adapter is not installed"),
+        "{}",
+        ui.notice()
+    );
+    let said = ui.handle(ToPlugin::Refresh);
+    assert_eq!(labels(&buttons_of(&said)[0])[2], "Adapter: Python v");
 }
 
 // --- the tree ---

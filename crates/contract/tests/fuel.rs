@@ -479,6 +479,153 @@ fn the_end_of_a_big_go_listing_and_its_first_page_fit_the_flat_budget() {
     report("a page of the go list that was made", used);
 }
 
+// --- the Python adapter ---
+
+/// `pytest -v` as it writes a run of many tests that pass: a line for each.
+fn python_run_output(tests: usize) -> String {
+    let mut text = String::from("=== test session starts ===\n");
+    for n in 0..tests {
+        text.push_str(&format!(
+            "tests/test_module_{}.py::TestClass{}::test_case_{n}[param-{n}] PASSED{:>30}[ {}%]\n",
+            n % 50,
+            n % 7,
+            "",
+            n * 100 / tests.max(1)
+        ));
+    }
+    text
+}
+
+#[test]
+#[ignore = "needs the modules built"]
+fn a_piece_of_python_run_output_fits_what_the_editor_gives_for_it() {
+    let mut adapter = load("trcode_test_python_adapter");
+    adapter.deliver(&call(
+        1,
+        method::RUN,
+        to_payload(&RunArgs {
+            run_id: 1,
+            ids: None,
+        }),
+    ));
+    let piece: String = python_run_output(2_000).chars().take(64 * 1024).collect();
+
+    let (said, used) = adapter.deliver(&run_output(1, trcode_plugin_api::RunStream::Stdout, piece));
+
+    report_within(
+        "a piece of 64 KiB of pytest -v",
+        used,
+        budget_for(64 * 1024),
+    );
+    println!("it told {} events", replies_of(&said).len());
+}
+
+#[test]
+#[ignore = "needs the modules built"]
+fn the_end_of_a_python_run_in_which_many_tests_failed_fits_the_flat_budget() {
+    let mut adapter = load("trcode_test_python_adapter");
+    adapter.deliver(&call(
+        1,
+        method::RUN,
+        to_payload(&RunArgs {
+            run_id: 1,
+            ids: None,
+        }),
+    ));
+    let failures = 1_000;
+    let mut text = String::from("=== test session starts ===\n");
+    for n in 0..failures {
+        text.push_str(&format!("tests/test_a.py::test_case_{n} FAILED   [ 50%]\n"));
+    }
+    text.push_str("=== FAILURES ===\n");
+    for n in 0..failures {
+        text.push_str(&format!(
+            "____ test_case_{n} ____\ntests/test_a.py:{}: in test_case_{n}\n    assert {n} == 0\nE   assert {n} == 0\n",
+            n + 1
+        ));
+    }
+    text.push_str("=== short test summary info ===\n");
+    let chars: Vec<char> = text.chars().collect();
+    let mut most = 0;
+    for piece in chars.chunks(64 * 1024) {
+        let (_, used) = adapter.deliver(&run_output(
+            1,
+            trcode_plugin_api::RunStream::Stdout,
+            piece.iter().collect(),
+        ));
+        most = most.max(used);
+    }
+    report_within(
+        "a piece of 64 KiB of failures of pytest -v",
+        most,
+        budget_for(64 * 1024),
+    );
+
+    let (said, used) = adapter.deliver(&ToPlugin::RunDone {
+        request: 1,
+        code: Some(1),
+        cancelled: false,
+        truncated: false,
+    });
+
+    report("the end of a run of 1000 failed tests", used);
+    println!("it told {} events", replies_of(&said).len());
+}
+
+#[test]
+#[ignore = "needs the modules built"]
+fn the_end_of_a_big_python_listing_and_its_first_page_fit_the_flat_budget() {
+    let mut adapter = load("trcode_test_python_adapter");
+    adapter.deliver(&call(
+        1,
+        method::DISCOVER,
+        to_payload(&DiscoverArgs::page_at(0)),
+    ));
+    let mut listing: String = (0..20_000)
+        .map(|n| {
+            format!(
+                "tests/test_module_{}.py::TestClass::test_case_{n}[a-{n}]\n",
+                n % 100
+            )
+        })
+        .collect();
+    listing.push_str("\n20000 tests collected in 1.2s\n");
+    let chars: Vec<char> = listing.chars().collect();
+    let mut most = 0;
+    for piece in chars.chunks(64 * 1024) {
+        let (_, used) = adapter.deliver(&run_output(
+            1,
+            trcode_plugin_api::RunStream::Stdout,
+            piece.iter().collect(),
+        ));
+        most = most.max(used);
+    }
+    report_within(
+        "a piece of 64 KiB of pytest --collect-only",
+        most,
+        budget_for(64 * 1024),
+    );
+
+    let (said, used) = adapter.deliver(&ToPlugin::RunDone {
+        request: 1,
+        code: Some(0),
+        cancelled: false,
+        truncated: false,
+    });
+
+    report(
+        "the end of a python listing of 20000, with the first page",
+        used,
+    );
+    assert_eq!(replies_of(&said).len(), 1);
+    let (_, used) = adapter.deliver(&call(
+        2,
+        method::DISCOVER,
+        to_payload(&DiscoverArgs::page_at(PAGE)),
+    ));
+    report("a page of the python list that was made", used);
+}
+
 // --- asking again: what the first answer built is dropped ---
 
 #[test]

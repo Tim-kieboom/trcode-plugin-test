@@ -850,3 +850,83 @@ fn the_code_of_a_go_test_is_found_with_the_one_grep_the_manifest_allows_and_open
     );
     assert_eq!(ui(&host).notice(), "");
 }
+
+// --- the Python adapter ---
+
+/// Whether `python3 -m pytest` works on this machine (the one the adapter asks the editor to run).
+fn pytest_is_installed() -> bool {
+    std::process::Command::new("python3")
+        .args(["-m", "pytest", "--version"])
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+/// The pane and the Python adapter, which is the only adapter there: the pane looks for the one
+/// that has tests by itself, asking the Rust and the Go adapter first (they are not installed).
+#[cfg(unix)]
+fn python_host(project: std::path::PathBuf) -> MiniHost {
+    let manifest = manifest("python-adapter/manifest.toml");
+    let patterns = trcode_plugin_api::parse_all(&manifest.run).unwrap();
+    let mut host = MiniHost::new();
+    host.run_commands_in(project, tempfile::tempdir().unwrap().keep());
+    host.add::<trcode_test_python_adapter::PythonAdapter>(
+        "python-adapter",
+        &[Capability::PluginServe, Capability::ProcessRun],
+    );
+    host.allow_commands("python-adapter", patterns);
+    host.add::<TestUi>(UI, &[Capability::PluginCall, Capability::EditorOpen]);
+    host.run_until_quiet();
+    host
+}
+
+#[cfg(unix)]
+#[test]
+fn the_pane_finds_the_python_adapter_by_itself_and_lists_and_runs_a_python_project() {
+    if !pytest_is_installed() {
+        eprintln!("python3 with pytest is not installed: skipped");
+        return;
+    }
+    let project = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../python-adapter/tests/fixture-project");
+    let mut host = python_host(project);
+
+    assert_eq!(ui(&host).adapter(), "python-adapter");
+    assert_eq!(ui(&host).discovered(), (10, 10), "{}", ui(&host).notice());
+
+    press(&mut host, "run_all");
+
+    assert_eq!(ui(&host).running(), None, "{}", ui(&host).notice());
+    assert_eq!(
+        status(&host, "tests/test_calc.py::test_add"),
+        RowStatus::Passed
+    );
+    assert_eq!(
+        status(&host, "tests/test_calc.py::test_add_fails"),
+        RowStatus::Failed
+    );
+    assert_eq!(
+        status(&host, "tests/test_calc.py::test_params[x y-z-x yz]"),
+        RowStatus::Passed
+    );
+    assert_eq!(
+        status(&host, "tests/test_calc.py::TestGroup::test_raises"),
+        RowStatus::Failed
+    );
+    assert_eq!(
+        status(&host, "tests/test_calc.py::test_skipped"),
+        RowStatus::Skipped
+    );
+    assert_eq!(
+        status(&host, "tests/test_calc.py::test_error_in_setup"),
+        RowStatus::Failed
+    );
+    assert_eq!(ui(&host).counts().of(RowStatus::Passed), 4);
+    assert_eq!(ui(&host).counts().of(RowStatus::Failed), 4);
+    // The file that does not import is said (the first line is the notice, the rest is in the
+    // popup of Show Problem).
+    assert!(
+        ui(&host).notice().contains("could not be imported"),
+        "{}",
+        ui(&host).notice()
+    );
+}

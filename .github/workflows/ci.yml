@@ -16,6 +16,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
+      # The tests of the Python adapter run pytest itself on a small project (they are skipped when
+      # it is not there; here it is, so they are not).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: python3 -m pip install pytest
       # The tests of the Rust adapter run nextest itself on a small project (they are skipped
       # when it is not there; here it is, so they are not).
       - name: Install cargo-nextest

@@ -1,0 +1,21 @@
+id = "python-adapter"
+name = "Python Test Adapter"
+version = "0.0.15"
+abi = "1.8"
+tags = ["test", "python"]
+wasm = "python_adapter.wasm"
+# It works for the test pane and has no pane of its own. It runs pytest in the project, which
+# runs code of the project, so the folder must be trusted (importing a test file runs it). The
+# output of a run is a lot of text, so it asks for a thread of its own.
+view = false
+thread = "own"
+capabilities = ["plugin.serve", "process.run"]
+# `python3 -m pytest` lists and runs the tests (the python3 that has pytest, which is also the
+# one that imports the project). `grep` finds the code of a test that did not fail (pytest does
+# not say where a test is): `def name(` in the project, outside the folders of environments and
+# `.git`; the adapter keeps the lines of the file the test is in (a `*` cannot be part of a word
+# of the allowlist). There is no grep on Windows.
+run = [
+  "python3 -m pytest *",
+  "grep -rnF -I --exclude-dir=.git --exclude-dir=.venv --exclude-dir=venv --exclude-dir=node_modules -e * .",
+]

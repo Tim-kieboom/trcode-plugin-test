@@ -1,0 +1,53 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /v/bin/python3
+rootdir: /mnt/windows_fdisk/Code/Github/trcode/trcode-plugin-test/crates/python-adapter/tests/fixture-project
+collecting ... collected 10 items / 1 error
+
+tests/test_calc.py::test_add PASSED                                      [ 10%]
+tests/test_calc.py::test_add_fails FAILED                                [ 20%]
+tests/test_calc.py::test_params[1-1-2] PASSED                            [ 30%]
+tests/test_calc.py::test_params[2-2-5] FAILED                            [ 40%]
+tests/test_calc.py::test_params[x y-z-x yz] PASSED                       [ 50%]
+tests/test_calc.py::test_skipped SKIPPED (not now)                       [ 60%]
+tests/test_calc.py::test_expected_failure XFAIL                          [ 70%]
+tests/test_calc.py::TestGroup::test_method PASSED                        [ 80%]
+tests/test_calc.py::TestGroup::test_raises FAILED                        [ 90%]
+tests/test_calc.py::test_error_in_setup ERROR                            [100%]
+
+==================================== ERRORS ====================================
+______________________ ERROR collecting tests/test_bad.py ______________________
+ImportError while importing test module '/mnt/windows_fdisk/Code/Github/trcode/trcode-plugin-test/crates/python-adapter/tests/fixture-project/tests/test_bad.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/py/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_bad.py:1: in <module>
+    import not_a_module
+E   ModuleNotFoundError: No module named 'not_a_module'
+____________________ ERROR at setup of test_error_in_setup _____________________
+tests/test_calc.py:38: in broken
+    raise RuntimeError("fixture broke")
+E   RuntimeError: fixture broke
+=================================== FAILURES ===================================
+________________________________ test_add_fails ________________________________
+tests/test_calc.py:10: in test_add_fails
+    assert add(1, 2) == 4
+E   assert 3 == 4
+E    +  where 3 = add(1, 2)
+______________________________ test_params[2-2-5] ______________________________
+tests/test_calc.py:15: in test_params
+    assert add(a, b) == want
+E   assert 4 == 5
+E    +  where 4 = add(2, 2)
+____________________________ TestGroup.test_raises _____________________________
+tests/test_calc.py:33: in test_raises
+    raise ValueError("boom")
+E   ValueError: boom
+=========================== short test summary info ============================
+FAILED tests/test_calc.py::test_add_fails - assert 3 == 4
+FAILED tests/test_calc.py::test_params[2-2-5] - assert 4 == 5
+FAILED tests/test_calc.py::TestGroup::test_raises - ValueError: boom
+ERROR tests/test_bad.py
+ERROR tests/test_calc.py::test_error_in_setup - RuntimeError: fixture broke
+========= 3 failed, 4 passed, 1 skipped, 1 xfailed, 2 errors in 0.03s ==========

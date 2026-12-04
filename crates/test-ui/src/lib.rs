@@ -7,7 +7,7 @@
 //! The logic is in [`TestUi`], which answers messages with messages and knows nothing
 //! of WebAssembly; the last line makes it the module.
 
-pub use ui::{Counts, FAKE_ADAPTER, GO_ADAPTER, RUST_ADAPTER, RowStatus, TestUi};
+pub use ui::{Counts, FAKE_ADAPTER, GO_ADAPTER, PYTHON_ADAPTER, RUST_ADAPTER, RowStatus, TestUi};
 
 #[cfg(test)]
 mod tests;

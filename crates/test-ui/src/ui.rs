@@ -15,25 +15,29 @@ pub const RUST_ADAPTER: &str = "rust-adapter";
 /// The Go adapter, which the pane tries after the Rust one.
 pub const GO_ADAPTER: &str = "go-adapter";
 
+/// The Python adapter, which the pane tries after the Go one.
+pub const PYTHON_ADAPTER: &str = "python-adapter";
+
 /// The fake adapter, for trying the pane without a project. It is only used when it is chosen
 /// (`use_fake`): the pane never falls back to it.
 pub const FAKE_ADAPTER: &str = "fake-adapter";
 
 /// The adapters the pane knows, which the action `adapter` goes through.
-const ADAPTERS: [&str; 3] = [RUST_ADAPTER, GO_ADAPTER, FAKE_ADAPTER];
+const ADAPTERS: [&str; 4] = [RUST_ADAPTER, GO_ADAPTER, PYTHON_ADAPTER, FAKE_ADAPTER];
 
 /// What the Adapter button calls an adapter.
 fn adapter_name(adapter: &str) -> &'static str {
     match adapter {
         RUST_ADAPTER => "Rust",
         GO_ADAPTER => "Go",
+        PYTHON_ADAPTER => "Python",
         _ => "Fake",
     }
 }
 
 /// How many of [`ADAPTERS`] are for a language; the pane looks for tests with them, in order,
 /// when it starts. The fake adapter is only used when it is chosen.
-const LANGUAGE_ADAPTERS: usize = 2;
+const LANGUAGE_ADAPTERS: usize = 3;
 
 /// The pane looking for the adapter that has tests, when it starts: it asks each in turn and
 /// keeps the first that has some. What it knows of the ones that had none is kept, to say why
@@ -305,7 +309,8 @@ impl TestUi {
             "adapter" => self.use_adapter((self.adapter + 1) % ADAPTERS.len()),
             "use_rust" => self.use_adapter(0),
             "use_go" => self.use_adapter(1),
-            "use_fake" => self.use_adapter(2),
+            "use_python" => self.use_adapter(2),
+            "use_fake" => self.use_adapter(3),
             "up" => {
                 self.move_up();
                 Vec::new()
@@ -345,7 +350,7 @@ impl TestUi {
                 self.run_menu_open = false;
                 Vec::new()
             }
-            "run_all" | "run_selected" | "cancel" | "use_rust" | "use_go" => {
+            "run_all" | "run_selected" | "cancel" | "use_rust" | "use_go" | "use_python" => {
                 self.close_lists();
                 self.action(button)
             }
@@ -384,13 +389,17 @@ impl TestUi {
     /// What the Adapter button offers, while its list is open: the adapters for a language, the
     /// one the pane talks to marked. Choosing one asks it for the tests.
     fn adapter_buttons(&self) -> Vec<WireButton> {
-        [(RUST_ADAPTER, "use_rust"), (GO_ADAPTER, "use_go")]
-            .into_iter()
-            .map(|(adapter, id)| {
-                let mark = if self.adapter() == adapter { "* " } else { "" };
-                WireButton::new(id, format!("{mark}{}", adapter_name(adapter)))
-            })
-            .collect()
+        [
+            (RUST_ADAPTER, "use_rust"),
+            (GO_ADAPTER, "use_go"),
+            (PYTHON_ADAPTER, "use_python"),
+        ]
+        .into_iter()
+        .map(|(adapter, id)| {
+            let mark = if self.adapter() == adapter { "* " } else { "" };
+            WireButton::new(id, format!("{mark}{}", adapter_name(adapter)))
+        })
+        .collect()
     }
 
     /// What the Run button offers, while its list is open: every way to run, and cancel.
@@ -641,6 +650,9 @@ impl TestUi {
             }
             GO_ADAPTER => {
                 "the Go Test Adapter is not installed or not on (Plugins: Manage)".to_owned()
+            }
+            PYTHON_ADAPTER => {
+                "the Python Test Adapter is not installed or not on (Plugins: Manage)".to_owned()
             }
             other => format!("there is no adapter called {other}"),
         }
