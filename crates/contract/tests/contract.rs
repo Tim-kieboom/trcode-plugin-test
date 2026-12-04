@@ -930,3 +930,82 @@ fn the_pane_finds_the_python_adapter_by_itself_and_lists_and_runs_a_python_proje
         ui(&host).notice()
     );
 }
+
+// --- the C# adapter ---
+
+/// Whether `dotnet` works on this machine (the one the adapter asks the editor to run).
+fn dotnet_is_installed() -> bool {
+    std::process::Command::new("dotnet")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+/// The pane and the C# adapter, which is the only adapter there: the pane looks for the one that has
+/// tests by itself, asking the others first (they are not installed).
+#[cfg(unix)]
+fn csharp_host(project: std::path::PathBuf) -> MiniHost {
+    let manifest = manifest("csharp-adapter/manifest.toml");
+    let patterns = trcode_plugin_api::parse_all(&manifest.run).unwrap();
+    let mut host = MiniHost::new();
+    host.run_commands_in(project, tempfile::tempdir().unwrap().keep());
+    host.add::<trcode_test_csharp_adapter::CSharpAdapter>(
+        "csharp-adapter",
+        &[Capability::PluginServe, Capability::ProcessRun],
+    );
+    host.allow_commands("csharp-adapter", patterns);
+    host.add::<TestUi>(UI, &[Capability::PluginCall, Capability::EditorOpen]);
+    host.run_until_quiet();
+    host
+}
+
+#[cfg(unix)]
+#[test]
+fn the_pane_finds_the_csharp_adapter_by_itself_and_lists_and_runs_a_csharp_project() {
+    if !dotnet_is_installed() {
+        eprintln!("dotnet is not installed: skipped");
+        return;
+    }
+    // A copy: the build writes `bin` and `obj` in the folder it runs in.
+    let source = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../csharp-adapter/tests/fixture-project");
+    let project = tempfile::tempdir().unwrap();
+    for file in ["Calc.cs", "CalcTests.cs", "Fx.Tests.csproj"] {
+        std::fs::copy(source.join(file), project.path().join(file)).unwrap();
+    }
+    let mut host = csharp_host(project.path().to_path_buf());
+
+    assert_eq!(ui(&host).adapter(), "csharp-adapter");
+    assert_eq!(ui(&host).discovered(), (7, 7), "{}", ui(&host).notice());
+
+    press(&mut host, "run_all");
+
+    assert_eq!(ui(&host).running(), None, "{}", ui(&host).notice());
+    assert_eq!(
+        status(&host, "Fx.Tests.CalcTests.Add_works"),
+        RowStatus::Passed
+    );
+    assert_eq!(
+        status(&host, "Fx.Tests.CalcTests.Add_fails"),
+        RowStatus::Failed
+    );
+    assert_eq!(
+        status(&host, "Fx.Tests.CalcTests.Add_theory(a: 1, b: 1, want: 2)"),
+        RowStatus::Passed
+    );
+    assert_eq!(
+        status(&host, "Fx.Tests.CalcTests.Add_theory(a: 2, b: 2, want: 5)"),
+        RowStatus::Failed
+    );
+    assert_eq!(
+        status(&host, "Fx.Tests.CalcTests.Skipped_one"),
+        RowStatus::Skipped
+    );
+    assert_eq!(
+        status(&host, "Fx.Tests.Inner+Deeper.Nested_works"),
+        RowStatus::Passed
+    );
+    assert_eq!(ui(&host).counts().of(RowStatus::Passed), 3);
+    assert_eq!(ui(&host).counts().of(RowStatus::Failed), 3);
+    assert_eq!(ui(&host).counts().of(RowStatus::Skipped), 1);
+}

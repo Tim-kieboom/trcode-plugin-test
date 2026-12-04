@@ -22,6 +22,11 @@ jobs:
         with:
           python-version: "3.x"
       - run: python3 -m pip install pytest
+      # The tests of the C# adapter run dotnet test itself on a small xunit project (they are skipped
+      # when dotnet is not there; here it is, so they are not).
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
       # The tests of the Rust adapter run nextest itself on a small project (they are skipped
       # when it is not there; here it is, so they are not).
       - name: Install cargo-nextest

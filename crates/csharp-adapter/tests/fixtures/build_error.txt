@@ -1,0 +1,3 @@
+  Determining projects to restore...
+  Restored /p/Fx.Tests.csproj (in 200 ms).
+/p/Calc.cs(7,5): error CS0116: A namespace cannot directly contain members such as fields, methods or statements [/p/Fx.Tests.csproj]

@@ -15,6 +15,7 @@ trcode-test-ui = { path = "../test-ui" }
 trcode-test-rust-adapter = { path = "../rust-adapter" }
 trcode-test-go-adapter = { path = "../go-adapter" }
 trcode-test-python-adapter = { path = "../python-adapter" }
+trcode-test-csharp-adapter = { path = "../csharp-adapter" }
 
 [dev-dependencies]
 tempfile = "3"

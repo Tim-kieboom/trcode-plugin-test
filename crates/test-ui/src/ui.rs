@@ -18,12 +18,21 @@ pub const GO_ADAPTER: &str = "go-adapter";
 /// The Python adapter, which the pane tries after the Go one.
 pub const PYTHON_ADAPTER: &str = "python-adapter";
 
+/// The C# adapter, which the pane tries after the Python one.
+pub const CSHARP_ADAPTER: &str = "csharp-adapter";
+
 /// The fake adapter, for trying the pane without a project. It is only used when it is chosen
 /// (`use_fake`): the pane never falls back to it.
 pub const FAKE_ADAPTER: &str = "fake-adapter";
 
 /// The adapters the pane knows, which the action `adapter` goes through.
-const ADAPTERS: [&str; 4] = [RUST_ADAPTER, GO_ADAPTER, PYTHON_ADAPTER, FAKE_ADAPTER];
+const ADAPTERS: [&str; 5] = [
+    RUST_ADAPTER,
+    GO_ADAPTER,
+    PYTHON_ADAPTER,
+    CSHARP_ADAPTER,
+    FAKE_ADAPTER,
+];
 
 /// What the Adapter button calls an adapter.
 fn adapter_name(adapter: &str) -> &'static str {
@@ -31,13 +40,14 @@ fn adapter_name(adapter: &str) -> &'static str {
         RUST_ADAPTER => "Rust",
         GO_ADAPTER => "Go",
         PYTHON_ADAPTER => "Python",
+        CSHARP_ADAPTER => "C#",
         _ => "Fake",
     }
 }
 
 /// How many of [`ADAPTERS`] are for a language; the pane looks for tests with them, in order,
 /// when it starts. The fake adapter is only used when it is chosen.
-const LANGUAGE_ADAPTERS: usize = 3;
+const LANGUAGE_ADAPTERS: usize = 4;
 
 /// The pane looking for the adapter that has tests, when it starts: it asks each in turn and
 /// keeps the first that has some. What it knows of the ones that had none is kept, to say why
@@ -310,7 +320,8 @@ impl TestUi {
             "use_rust" => self.use_adapter(0),
             "use_go" => self.use_adapter(1),
             "use_python" => self.use_adapter(2),
-            "use_fake" => self.use_adapter(3),
+            "use_csharp" => self.use_adapter(3),
+            "use_fake" => self.use_adapter(4),
             "up" => {
                 self.move_up();
                 Vec::new()
@@ -350,7 +361,8 @@ impl TestUi {
                 self.run_menu_open = false;
                 Vec::new()
             }
-            "run_all" | "run_selected" | "cancel" | "use_rust" | "use_go" | "use_python" => {
+            "run_all" | "run_selected" | "cancel" | "use_rust" | "use_go" | "use_python"
+            | "use_csharp" => {
                 self.close_lists();
                 self.action(button)
             }
@@ -393,6 +405,7 @@ impl TestUi {
             (RUST_ADAPTER, "use_rust"),
             (GO_ADAPTER, "use_go"),
             (PYTHON_ADAPTER, "use_python"),
+            (CSHARP_ADAPTER, "use_csharp"),
         ]
         .into_iter()
         .map(|(adapter, id)| {
@@ -653,6 +666,9 @@ impl TestUi {
             }
             PYTHON_ADAPTER => {
                 "the Python Test Adapter is not installed or not on (Plugins: Manage)".to_owned()
+            }
+            CSHARP_ADAPTER => {
+                "the C# Test Adapter is not installed or not on (Plugins: Manage)".to_owned()
             }
             other => format!("there is no adapter called {other}"),
         }

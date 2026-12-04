@@ -1,0 +1,73 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Fx.Tests -> /p/bin/Debug/net8.0/Fx.Tests.dll
+Test run for /p/bin/Debug/net8.0/Fx.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.5.3.1+6b60a9e56a (64-bit .NET 8.0.34)
+[xUnit.net 00:00:00.04]   Discovering: Fx.Tests
+[xUnit.net 00:00:00.06]   Discovered:  Fx.Tests
+[xUnit.net 00:00:00.06]   Starting:    Fx.Tests
+[xUnit.net 00:00:00.10]     Fx.Tests.CalcTests.Add_theory(a: 2, b: 2, want: 5) [FAIL]
+[xUnit.net 00:00:00.10]       Assert.Equal() Failure: Values differ
+[xUnit.net 00:00:00.10]       Expected: 5
+[xUnit.net 00:00:00.10]       Actual:   4
+[xUnit.net 00:00:00.10]       Stack Trace:
+[xUnit.net 00:00:00.10]         /p/CalcTests.cs(22,0): at Fx.Tests.CalcTests.Add_theory(Int32 a, Int32 b, Int32 want)
+[xUnit.net 00:00:00.10]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+[xUnit.net 00:00:00.10]            at System.Reflection.MethodBaseInvoker.InvokeDirectByRefWithFewArgs(Object obj, Span`1 copyOfArgs, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.10]     Fx.Tests.CalcTests.Skipped_one [SKIP]
+[xUnit.net 00:00:00.10]       not now
+[xUnit.net 00:00:00.10]     Fx.Tests.CalcTests.Add_fails [FAIL]
+[xUnit.net 00:00:00.10]       Assert.Equal() Failure: Values differ
+[xUnit.net 00:00:00.10]       Expected: 4
+[xUnit.net 00:00:00.10]       Actual:   3
+[xUnit.net 00:00:00.10]       Stack Trace:
+[xUnit.net 00:00:00.10]         /p/CalcTests.cs(14,0): at Fx.Tests.CalcTests.Add_fails()
+[xUnit.net 00:00:00.10]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+[xUnit.net 00:00:00.10]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.10]     Fx.Tests.CalcTests.Throws_one [FAIL]
+[xUnit.net 00:00:00.10]       System.InvalidOperationException : boom
+[xUnit.net 00:00:00.10]       Stack Trace:
+[xUnit.net 00:00:00.10]         /p/CalcTests.cs(33,0): at Fx.Tests.CalcTests.Throws_one()
+[xUnit.net 00:00:00.10]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+[xUnit.net 00:00:00.10]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.10]   Finished:    Fx.Tests
+  Passed Fx.Tests.Inner+Deeper.Nested_works [1 ms]
+  Failed Fx.Tests.CalcTests.Add_theory(a: 2, b: 2, want: 5) [3 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 5
+Actual:   4
+  Stack Trace:
+     at Fx.Tests.CalcTests.Add_theory(Int32 a, Int32 b, Int32 want) in /p/CalcTests.cs:line 22
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeDirectByRefWithFewArgs(Object obj, Span`1 copyOfArgs, BindingFlags invokeAttr)
+  Passed Fx.Tests.CalcTests.Add_theory(a: 1, b: 1, want: 2) [< 1 ms]
+  Passed Fx.Tests.CalcTests.Add_works [< 1 ms]
+  Skipped Fx.Tests.CalcTests.Skipped_one [1 ms]
+  Failed Fx.Tests.CalcTests.Add_fails [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 4
+Actual:   3
+  Stack Trace:
+     at Fx.Tests.CalcTests.Add_fails() in /p/CalcTests.cs:line 14
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Fx.Tests.CalcTests.Throws_one [< 1 ms]
+  Error Message:
+   System.InvalidOperationException : boom
+  Stack Trace:
+     at Fx.Tests.CalcTests.Throws_one() in /p/CalcTests.cs:line 33
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+
+Test Run Failed.
+Total tests: 7
+     Passed: 3
+     Failed: 3
+    Skipped: 1
+ Total time: 0.3783 Seconds

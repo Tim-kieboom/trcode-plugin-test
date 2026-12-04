@@ -1,0 +1,22 @@
+id = "csharp-adapter"
+name = "C# Test Adapter"
+version = "0.0.16"
+abi = "1.8"
+tags = ["test", "c#"]
+wasm = "csharp_adapter.wasm"
+# It works for the test pane and has no pane of its own. It runs `dotnet test` in the project, which
+# builds and runs code of the project, so the folder must be trusted. The output of a run is a lot
+# of text, so it asks for a thread of its own.
+view = false
+thread = "own"
+capabilities = ["plugin.serve", "process.run"]
+# `pwd` says where the project is (the traces of a failure name whole paths, which the pane wants
+# from the root). `dotnet test` lists and runs the tests. `grep` finds the code of a test that did
+# not fail (dotnet does not say where a test is): `name(` in the project, outside `bin`, `obj` and
+# `.git`; the adapter keeps the lines of the files that end in `.cs` (a `*` cannot be part of a word
+# of the allowlist). There is no pwd or grep on Windows.
+run = [
+  "pwd",
+  "dotnet test *",
+  "grep -rnF -I --exclude-dir=.git --exclude-dir=bin --exclude-dir=obj -e * .",
+]

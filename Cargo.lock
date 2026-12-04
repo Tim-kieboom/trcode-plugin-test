@@ -344,6 +344,7 @@ dependencies = [
  "tempfile",
  "toml 0.9.12+spec-1.1.0",
  "trcode-plugin-api",
+ "trcode-test-csharp-adapter",
  "trcode-test-fake-adapter",
  "trcode-test-go-adapter",
  "trcode-test-protocol",
@@ -351,6 +352,18 @@ dependencies = [
  "trcode-test-rust-adapter",
  "trcode-test-ui",
  "wasmi",
+]
+
+[[package]]
+name = "trcode-test-csharp-adapter"
+version = "0.0.15"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml 1.1.8+spec-1.1.0",
+ "trcode-plugin-api",
+ "trcode-test-protocol",
 ]
 
 [[package]]

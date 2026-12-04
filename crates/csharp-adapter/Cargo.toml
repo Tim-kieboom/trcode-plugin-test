@@ -1,0 +1,21 @@
+[package]
+name = "trcode-test-csharp-adapter"
+description = "The C# language adapter of the test pane: discovers tests with dotnet test --list-tests, runs them with dotnet test and says how each ended"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+trcode-plugin-api.workspace = true
+trcode-test-protocol.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+toml = "1"

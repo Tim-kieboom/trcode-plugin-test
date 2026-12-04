@@ -626,6 +626,163 @@ fn the_end_of_a_big_python_listing_and_its_first_page_fit_the_flat_budget() {
     report("a page of the python list that was made", used);
 }
 
+// --- the C# adapter ---
+
+/// `dotnet test` with the console logger as it writes the results of a run of many tests that
+/// passed: a line for each.
+fn csharp_run_output(tests: usize) -> String {
+    let mut text = String::new();
+    for n in 0..tests {
+        text.push_str(&format!(
+            "  Passed Company.Product.Module{}.Tests.ClassName{}.TestCase_{n}(a: {n}, b: \"text {n}\") [{} ms]\n",
+            n % 50,
+            n % 7,
+            n % 40
+        ));
+    }
+    text
+}
+
+#[test]
+#[ignore = "needs the modules built"]
+fn a_piece_of_csharp_run_output_fits_what_the_editor_gives_for_it() {
+    let mut adapter = load("trcode_test_csharp_adapter");
+    adapter.deliver(&call(
+        1,
+        method::RUN,
+        to_payload(&RunArgs {
+            run_id: 1,
+            ids: None,
+        }),
+    ));
+    let piece: String = csharp_run_output(2_000).chars().take(64 * 1024).collect();
+
+    let (said, used) = adapter.deliver(&run_output(1, trcode_plugin_api::RunStream::Stdout, piece));
+
+    report_within(
+        "a piece of 64 KiB of dotnet test",
+        used,
+        budget_for(64 * 1024),
+    );
+    println!("it told {} events", replies_of(&said).len());
+}
+
+#[test]
+#[ignore = "needs the modules built"]
+fn the_end_of_a_csharp_run_in_which_many_tests_failed_fits_the_flat_budget() {
+    let mut adapter = load("trcode_test_csharp_adapter");
+    adapter.deliver(&call(
+        1,
+        method::RUN,
+        to_payload(&RunArgs {
+            run_id: 1,
+            ids: None,
+        }),
+    ));
+    let failures = 1_000;
+    let mut text = String::new();
+    for n in 0..failures {
+        text.push_str(&format!(
+            "  Failed Ns.Tests.Case{n} [1 ms]\n  Error Message:\n   Assert.Equal() Failure: Values differ\nExpected: {n}\nActual:   0\n  Stack Trace:\n     at Ns.Tests.Case{n}() in /p/Tests.cs:line {}\n",
+            n + 1
+        ));
+    }
+    text.push_str("\nTest Run Failed.\nTotal tests: 1000\n");
+    let chars: Vec<char> = text.chars().collect();
+    let mut most = 0;
+    for piece in chars.chunks(64 * 1024) {
+        let (_, used) = adapter.deliver(&run_output(
+            1,
+            trcode_plugin_api::RunStream::Stdout,
+            piece.iter().collect(),
+        ));
+        most = most.max(used);
+    }
+    report_within(
+        "a piece of 64 KiB of failures of dotnet test",
+        most,
+        budget_for(64 * 1024),
+    );
+
+    let (said, used) = adapter.deliver(&ToPlugin::RunDone {
+        request: 1,
+        code: Some(1),
+        cancelled: false,
+        truncated: false,
+    });
+
+    report("the end of a run of 1000 failed tests", used);
+    println!("it told {} events", replies_of(&said).len());
+}
+
+#[test]
+#[ignore = "needs the modules built"]
+fn the_end_of_a_big_csharp_listing_and_its_first_page_fit_the_flat_budget() {
+    let mut adapter = load("trcode_test_csharp_adapter");
+    adapter.deliver(&call(
+        1,
+        method::DISCOVER,
+        to_payload(&DiscoverArgs::page_at(0)),
+    ));
+    // `pwd` says where the project is, and then `dotnet test --list-tests` names 20,000 tests.
+    adapter.deliver(&run_output(
+        1,
+        trcode_plugin_api::RunStream::Stdout,
+        "/work/big\n".to_owned(),
+    ));
+    let (said, _) = adapter.deliver(&ToPlugin::RunDone {
+        request: 1,
+        code: Some(0),
+        cancelled: false,
+        truncated: false,
+    });
+    assert!(
+        matches!(said.as_slice(), [FromPlugin::Run { .. }]),
+        "{said:?}"
+    );
+    let mut listing = String::from("The following Tests are available:\n");
+    for n in 0..20_000 {
+        listing.push_str(&format!(
+            "    Company.Product.Module{}.Tests.ClassName.TestCase_{n}(a: {n}, b: \"text\")\n",
+            n % 100
+        ));
+    }
+    let chars: Vec<char> = listing.chars().collect();
+    let mut most = 0;
+    for piece in chars.chunks(64 * 1024) {
+        let (_, used) = adapter.deliver(&run_output(
+            2,
+            trcode_plugin_api::RunStream::Stdout,
+            piece.iter().collect(),
+        ));
+        most = most.max(used);
+    }
+    report_within(
+        "a piece of 64 KiB of dotnet test --list-tests",
+        most,
+        budget_for(64 * 1024),
+    );
+
+    let (said, used) = adapter.deliver(&ToPlugin::RunDone {
+        request: 2,
+        code: Some(0),
+        cancelled: false,
+        truncated: false,
+    });
+
+    report(
+        "the end of a csharp listing of 20000, with the first page",
+        used,
+    );
+    assert_eq!(replies_of(&said).len(), 1);
+    let (_, used) = adapter.deliver(&call(
+        3,
+        method::DISCOVER,
+        to_payload(&DiscoverArgs::page_at(PAGE)),
+    ));
+    report("a page of the csharp list that was made", used);
+}
+
 // --- asking again: what the first answer built is dropped ---
 
 #[test]
