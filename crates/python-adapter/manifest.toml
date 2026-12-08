@@ -1,6 +1,6 @@
 id = "python-adapter"
 name = "Python Test Adapter"
-version = "0.0.15"
+version = "0.0.16"
 abi = "1.8"
 tags = ["test", "python"]
 wasm = "python_adapter.wasm"

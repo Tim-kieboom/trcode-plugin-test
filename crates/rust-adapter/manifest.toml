@@ -1,6 +1,6 @@
 id = "rust-adapter"
 name = "Rust Test Adapter"
-version = "0.0.15"
+version = "0.0.16"
 abi = "1.8"
 tags = ["test", "rust"]
 wasm = "rust_adapter.wasm"
