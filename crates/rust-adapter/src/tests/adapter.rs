@@ -124,6 +124,7 @@ fn the_first_page_asks_nextest_for_the_list_and_says_nothing_until_it_has_it() {
         [
             "nextest",
             "list",
+            "--workspace",
             "--message-format",
             "json",
             "--color",
@@ -286,7 +287,14 @@ fn running_everything_is_one_command_without_a_filter() {
     assert_eq!(program, "cargo");
     assert_eq!(
         args,
-        ["nextest", "run", "--no-fail-fast", "--color", "never"]
+        [
+            "nextest",
+            "run",
+            "--workspace",
+            "--no-fail-fast",
+            "--color",
+            "never"
+        ]
     );
 }
 
@@ -303,12 +311,19 @@ fn running_some_tests_filters_by_binary_and_name() {
 
     let (_, _, args) = command(&said);
     assert_eq!(
-        &args[..5],
-        ["nextest", "run", "--no-fail-fast", "--color", "never"]
+        &args[..6],
+        [
+            "nextest",
+            "run",
+            "--workspace",
+            "--no-fail-fast",
+            "--color",
+            "never"
+        ]
     );
-    assert_eq!(args[5], "-E");
+    assert_eq!(args[6], "-E");
     assert_eq!(
-        args[6],
+        args[7],
         "(binary_id(=fx::bin/fx) & test(=tests::parses_empty))"
     );
 }
@@ -709,7 +724,10 @@ fn debug_with_the_fixture(id: &str) -> DebugReply {
     let said = debug(&mut adapter, 9, id);
     let (list, program, args) = command(&said);
     assert_eq!(program, "cargo");
-    assert_eq!(args[..3], ["nextest", "list", "--message-format"]);
+    assert_eq!(
+        args[..4],
+        ["nextest", "list", "--workspace", "--message-format"]
+    );
     output(&mut adapter, list, RunStream::Stdout, &fixture("list.json"));
     debug_reply(&done(&mut adapter, list, Some(0)))
 }

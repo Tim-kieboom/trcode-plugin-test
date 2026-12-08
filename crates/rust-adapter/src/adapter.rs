@@ -149,6 +149,7 @@ impl RustAdapter {
         let args = [
             "nextest",
             "list",
+            "--workspace",
             "--message-format",
             "json",
             "--color",
@@ -355,7 +356,14 @@ impl RustAdapter {
             tail: String::new(),
             results: 0,
         });
-        let base = ["nextest", "run", "--no-fail-fast", "--color", "never"];
+        let base = [
+            "nextest",
+            "run",
+            "--workspace",
+            "--no-fail-fast",
+            "--color",
+            "never",
+        ];
         vec![start(command, &base, filter.as_deref())]
     }
 
